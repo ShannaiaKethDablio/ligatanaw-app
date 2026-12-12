@@ -1,0 +1,11 @@
+# Local environment and configuration files
+**/.env
+**/.env.*
+!**/.env.example
+/api/config.local.php
+
+# Local development artifacts
+**/node_modules/
+**/vendor/
+*.log
+*.tsbuildinfo
