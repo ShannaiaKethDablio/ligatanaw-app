@@ -8,7 +8,7 @@ export function Ball({ size = 64 }) {
       <Defs><RadialGradient id="b" cx="35%" cy="30%" r="80%"><Stop offset="0" stopColor="#fffdf2" /><Stop offset="1" stopColor="#f2c14e" /></RadialGradient></Defs>
       <Circle cx="50" cy="50" r="46" fill="url(#b)" stroke="#c28f1c" strokeWidth="2" />
       <G fill="none" stroke="#b3801a" strokeWidth="3" strokeLinecap="round">
-        {[0, 120, 240].map((a) => <Path key={a} d="M50 50 Q54 20 88 18" rotation={a} origin="50, 50" />)}
+        {[0, 120, 240].map((a) => <Path key={a} d="M50 50 Q54 20 88 18" transform={`rotate(${a} 50 50)`} />)}
       </G>
     </Svg>
   );
