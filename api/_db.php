@@ -7,7 +7,18 @@
 //   2. config.local.php        -> YOUR laptop. Copy config.local.example.php to config.local.php
 //                                 and edit it. It is in .gitignore, so it never gets pushed.
 
-declare(strict_types=1); 
+declare(strict_types=1);
+
+// Lets the Expo web app (port 8081) on this PC or your Wi-Fi call the API with its login cookie.
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+if (preg_match('#^http://(localhost|127\.0\.0\.1|192\.168\.100\.6):8081$#', $origin)) {
+    header("Access-Control-Allow-Origin: $origin");
+    header('Access-Control-Allow-Credentials: true');
+    header('Access-Control-Allow-Headers: Content-Type');
+    header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+    header('Vary: Origin');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { http_response_code(204); exit; }
+}
 
 function load_config(): array {
     $server = __DIR__ . '/../../config.php';
