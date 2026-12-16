@@ -40,7 +40,16 @@ export function Teams({ user }: { user: User }) {
       {admin && <Btn title="Add team" onPress={() => setForm({ division: 'A' })} />}
       <Err e={list.error} />
       {form && <Form key={form.id ?? 'new'} fields={fields} init={form} onCancel={() => setForm(null)}
-        onSave={async (v) => { await api(v.id ? `teams.php?id=${v.id}` : 'teams.php', v.id ? 'PUT' : 'POST', v); setForm(null); list.reload(); }} />}
+        onSave={async (v) => {
+          if (v.id) {
+            await api(`teams.php?id=${v.id}`, 'PUT', v);
+            setForm(null);
+          } else {
+            const created = await api('teams.php', 'POST', v);
+            setForm({ ...v, id: created.id });
+          }
+          list.reload();
+        }} />}
       {roster && <Roster key={roster.id} team={roster} edit={can(roster)} close={() => setRoster(null)} />}
       {list.rows.map((t) => (
         <View key={t.id} style={[s.card, { borderTopWidth: 4, borderTopColor: '#ee6c2b', alignItems: 'center' }]}>

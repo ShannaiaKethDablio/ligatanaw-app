@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'expo-router';
 import { Animated, Pressable, useWindowDimensions, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -16,26 +17,44 @@ import { Fixtures } from '../pages/Fixtures';
 import type { User } from '../pages/shared';
 
 const PAGES = { Dashboard, Standings, Schedule: Fixtures, Results, Teams, History };
+const ROUTES = { Dashboard: 'dashboard', Standings: 'standings', Schedule: 'schedule', Results: 'results', Teams: 'teams', History: 'history' } as const;
+const PAGE_BY_PATH: Record<string, keyof typeof PAGES> = Object.fromEntries(Object.entries(ROUTES).map(([page, path]) => [path, page])) as any;
 
 export default function App() {
   const [hydrated, setHydrated] = useState(false);
+  const [sessionLoaded, setSessionLoaded] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [tab, setTab] = useState<keyof typeof PAGES>('Dashboard');
+  const pathname = usePathname();
+  const router = useRouter();
+  const routeName = pathname.replace(/^\//, '').split('/')[0];
+  const [tab, setTab] = useState<keyof typeof PAGES>(() => PAGE_BY_PATH[routeName] ?? 'Dashboard');
 
   const [open, setOpen] = useState(false);
   const slide = useRef(new Animated.Value(320)).current;
+  const authChanged = useRef(false);
   const fade = useRef(new Animated.Value(1)).current;
   const narrow = useWindowDimensions().width < 420;
   useFonts({ Barlow_400Regular, Barlow_700Bold, BarlowCondensed_700Bold });
   useEffect(() => { setHydrated(true); }, []);
   useEffect(() => { Animated.timing(slide, { toValue: open ? 0 : 320, duration: 250, useNativeDriver: false }).start(); }, [open, slide]);
   useEffect(() => { fade.setValue(0); Animated.timing(fade, { toValue: 1, duration: 350, useNativeDriver: false }).start(); }, [tab, fade]);
-  useEffect(() => { api('me.php').then((r) => setUser(r.user)).catch(() => {}); }, []);
+  useEffect(() => { api('me.php').then((r) => { if (!authChanged.current) setUser(r.user); }).catch(() => {}).finally(() => setSessionLoaded(true)); }, []);
+  useEffect(() => { setTab(PAGE_BY_PATH[routeName] ?? 'Dashboard'); }, [routeName]);
+  useEffect(() => {
+    if (!sessionLoaded) return;
+    if (!user && routeName !== 'login') router.replace('/login');
+    if (user && routeName === 'login') router.replace('/dashboard');
+  }, [sessionLoaded, user, routeName, router]);
+  useEffect(() => {
+    setOpen(false);
+    slide.stopAnimation();
+    slide.setValue(320);
+  }, [user?.name, slide]);
 
   // Render the app screen only after hydration so the server and first browser
   // render stay identical (the screen includes window-sized animated artwork).
-  if (!hydrated) return null;
-  if (!user) return <Login onLogin={(u) => { setTab('Dashboard'); setUser(u); }} />;
+  if (!hydrated || !sessionLoaded) return null;
+  if (!user) return <Login onLogin={(u) => { authChanged.current = true; setOpen(false); setTab('Dashboard'); setUser(u); router.replace('/dashboard'); }} />;
 
   const Page = PAGES[tab];
   const meta = {
@@ -47,6 +66,7 @@ export default function App() {
     History: ['clock', 'Who changed what, and when.'],
   } as const;
   const column = { width: '100%' as const, maxWidth: 1300, alignSelf: 'center' as const };
+  const navigate = (page: keyof typeof PAGES) => { setOpen(false); setTab(page); router.replace(`/${ROUTES[page]}` as any); };
   const row = (label: string, icon: any, onPress: () => void, red = false) => (
     <Pressable onPress={() => { setOpen(false); onPress(); }} style={[s.line, { paddingVertical: 12, gap: 14 }]}>
       <View style={{ width: 46, height: 46, borderRadius: 12, backgroundColor: red ? 'rgba(198,40,40,.2)' : 'rgba(238,108,43,.15)', alignItems: 'center', justifyContent: 'center' }}>
@@ -76,28 +96,38 @@ export default function App() {
                 <Text style={s.muted}>{meta[tab][1]}</Text>
               </View>
             </View>
-            <Page user={user} go={setTab} />
+            <Page user={user} go={navigate} />
           </ScrollView>
         </Animated.View>
       </View>
       <View style={[column, { flexDirection: 'row', backgroundColor: C.navy, borderTopWidth: 1, borderColor: C.border }]}>
         {(['Dashboard', 'Standings', 'Schedule', 'Results', 'Teams'] as const).map((k) => (
-          <Pressable key={k} onPress={() => setTab(k)} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, gap: 3 }}>
+          <Pressable key={k} onPress={() => navigate(k)} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, gap: 3 }}>
             <Feather name={meta[k][0]} size={22} color={tab === k ? C.orange : C.muted} />
             <Text numberOfLines={1} style={{ fontSize: 11, fontFamily: tab === k ? F.bold : F.body, color: tab === k ? C.orange : C.muted }}>{k}</Text>
           </Pressable>
         ))}
       </View>
       {open && <Pressable onPress={() => setOpen(false)} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(11,31,58,.45)' }} />}
-      <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 320, backgroundColor: C.panel, padding: 20, paddingTop: 48, display: 'flex', transform: [{ translateX: slide }] }}>
+      <Animated.View pointerEvents={open ? 'auto' : 'none'} style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 320, backgroundColor: C.panel, padding: 20, paddingTop: 48, display: 'flex', transform: [{ translateX: slide }] }}>
         <View style={[s.line, { gap: 24, paddingBottom: 18, borderBottomWidth: 1, borderColor: C.border }]}>
           <Pressable onPress={() => setOpen(false)}><Feather name="arrow-left" size={24} color={C.white} /></Pressable>
           <Text style={s.title}>Menu</Text>
         </View>
-        {row('History', 'rotate-ccw', () => setTab('History'))}
+        <View style={{ paddingVertical: 16, borderBottomWidth: 1, borderColor: C.border }}>
+          <Text style={[s.title, { fontSize: 20 }]}>{user.name}</Text>
+          {!!user.email && <Text style={s.muted}>{user.email}</Text>}
+          <Text style={s.muted}>{user.role === 'admin' ? 'League Admin' : 'Team Manager'}</Text>
+        </View>
+        {row('Dashboard', 'grid', () => navigate('Dashboard'))}
+        {row('Standings', 'award', () => navigate('Standings'))}
+        {row('Schedule', 'calendar', () => navigate('Schedule'))}
+        {row('Results', 'clipboard', () => navigate('Results'))}
+        {row(user.role === 'manager' ? 'My team' : 'Teams', 'users', () => navigate('Teams'))}
+        {row('History', 'clock', () => navigate('History'))}
         <View style={{ flex: 1 }} />
         <View style={{ borderTopWidth: 1, borderColor: C.border, paddingTop: 8 }}>
-          {row('Log out', 'log-out', () => run(async () => { await api('logout.php', 'POST', {}); setUser(null); }), true)}
+          {row('Log out', 'log-out', () => run(async () => { await api('logout.php', 'POST', {}); authChanged.current = true; setOpen(false); setTab('Dashboard'); setUser(null); router.replace('/login'); }), true)}
         </View>
       </Animated.View>
     </SafeAreaView>

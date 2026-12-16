@@ -30,6 +30,9 @@ if ($m === 'POST') {
     if (!$tid) fail('team_id is required');
     if (!can_edit_team($user, $tid)) fail('You can only edit your own roster', 403);
     [$name, $no, $pos] = player_input($in);
+    if (q('SELECT 1 FROM players WHERE team_id = ? AND jersey_no = ? AND archived_at IS NULL LIMIT 1', [$tid, $no])->fetch()) {
+        fail('That jersey number is already assigned to a player on this team');
+    }
     guard(fn() => q('INSERT INTO players (team_id, full_name, jersey_no, position) VALUES (?, ?, ?, ?)', [$tid, $name, $no, $pos]));
     $id=(int)db()->lastInsertId(); log_history($user,'Add','Teams','player',$id,['id'=>$id,'team_id'=>$tid,'full_name'=>$name,'jersey_no'=>$no,'position'=>$pos]);
     json_out(['id' => $id], 201);

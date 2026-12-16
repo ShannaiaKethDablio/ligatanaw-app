@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { Btn, s } from '../lib';
 
-export type User = { name: string; role: string; team_id: number | null };
+export type User = { name: string; email?: string; role: string; team_id: number | null };
 export const Err = ({ e }: { e: string }) => (e ? <Text style={{ color: '#c62828' }}>{e}</Text> : null);
 
 export function Pager({ res, page, set }: { res: any; page: number; set: (p: number) => void }) {
